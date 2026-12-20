@@ -1,0 +1,2 @@
+# Security policy
+Invitation only; MFA; server-side authorization per role, branch, field and action; deny by default. No self approval or privilege escalation. Private complaints restricted to independent Owner. No real data, credentials or backups in Git. Private file access, no public links. Audit changes and exports. Revoke sessions on offboarding. Test RLS and access isolation before staging. OWASP ASVS L2 target, not certification. Report incidents privately to company Owner.

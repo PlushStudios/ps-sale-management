@@ -1,0 +1,14 @@
+:root {
+  --ps-ink: #171510;
+  --ps-background: #F7F6F2;
+  --ps-surface: #FFFFFF;
+  --ps-gold: #B69B78;
+  --ps-success: #27845C;
+  --ps-info: #4A90E2;
+  --ps-reward: #9064C9;
+  --ps-warning: #D99B30;
+  --ps-danger: #D64545;
+  --ps-campaign: #D99BA8;
+  --ps-border: #E8E5DF;
+}
+/* Test contrast before use; pair status colors with text/icons. */
