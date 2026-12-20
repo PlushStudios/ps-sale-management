@@ -155,3 +155,83 @@ vite.config.ts.timestamp-*
 .nx/cache
 .nx/workspace-data
 .nx/migrate-runs
+# ==========================================
+# PS Sale Management V2.6
+# Secure Free Edition
+# Project-specific security exclusions
+# ==========================================
+
+# Build outputs
+build/
+
+# Environment variables
+.env
+.env.*
+!.env.example
+.dev.vars
+.dev.vars.*
+!.dev.vars.example
+
+# Secrets and credentials
+*.pem
+*.key
+*.p12
+*.pfx
+credentials*.json
+client_secret*.json
+service-account*.json
+service_account*.json
+secrets/
+credentials/
+
+# Database files and backups
+*.dump
+*.sql.gz
+*.sqlite
+*.sqlite3
+*.db
+*.db-wal
+*.db-shm
+backups/
+
+# Private business data
+private-data/
+uploads/
+exports/
+imports/
+reports/
+downloads/
+
+# Personal and confidential data
+employee-data/
+customer-data/
+payroll-data/
+confidential/
+
+# Logs
+*.log
+logs/
+
+# Temporary files
+tmp/
+temp/
+*.tmp
+*.bak
+
+# Testing and security reports
+coverage/
+playwright-report/
+test-results/
+security-reports/
+
+# Cloudflare
+.wrangler/
+
+# Operating system
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# ==========================================
+# End of PS Sale Management V2.6 exclusions
+# ==========================================
