@@ -18,7 +18,7 @@ export function permits(actor:Actor|null,action:Action,resource:Resource):boolea
     case 'earnings.export':case 'export':return admin||(manager&&delegated);
     case 'report.read':case 'report.write':case 'document.read':return admin||(manager?branch&&delegated:branch);
     case 'report.review':case 'document.review':return admin||(manager&&branch&&delegated);
-    case 'account.create':case 'account.reset':return admin?(resource.targetRole==='MANAGER'||resource.targetRole==='STAFF'):manager&&resource.targetRole==='STAFF'&&delegated;
+    case 'account.create':case 'account.reset':return admin?(resource.targetRole==='MANAGER'||resource.targetRole==='STAFF'):manager&&resource.targetRole==='STAFF'&&branch&&delegated;
     case 'promotion.write':case 'master.write':case 'audit.read':case 'sync.retry':return admin||(manager&&delegated);
     case 'fairness.read':return admin;
     default:return false;

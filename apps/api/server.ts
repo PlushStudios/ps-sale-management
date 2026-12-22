@@ -5,14 +5,14 @@ export const progress={
  baseline:'V2.17.8',
  mode:'LOCAL_SYNTHETIC_ONLY',
  stages:[
- ['07.04','partial','Domain TypeScript and local readiness endpoint; React application not implemented'],
+ ['07.04','partial','Pinned dependencies and strict TypeScript check passed; React application pending'],
  ['07.05','partial','Neon Free Singapore DEV migrations tested; full schema pending'],
- ['07.06','partial','DEV read-only RLS tested; no login/session implementation'],
- ['07.07','partial','Domain calculations, no complete UI/API or approved payroll'],
+ ['07.06','partial','Better Auth synthetic login/reset/TOTP and identity guard tested; no live login or DB session integration'],
+ ['07.07','partial','Private workspace/estimate RLS and read adapter tests; full UI/API and payroll gates pending'],
  ['07.08','partial','Read-only sync staging contract; no live ZORT'],
  ['07.09','partial','Quota/reconciliation functions; no Drive/OCR connection'],
  ['07.10','partial','Timezone and reminder planning; no live scheduler'],
- ['07.11','partial','21 local tests and two PostgreSQL rollback suites passed; end-to-end pending'],
+ ['07.11','partial','41 local tests, strict typecheck and three PostgreSQL rollback suites passed; end-to-end pending'],
  ['07.12','blocked','Production and UAT gates not satisfied']
  ]};
 export function makeServer(){
