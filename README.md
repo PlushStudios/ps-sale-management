@@ -1,123 +1,31 @@
-# PS Sale Management V2.6
-### Secure Free Edition
+# PS Sale Management — Plush Studios
 
-**Private Internal Sales Management System**
+**Private Internal Sales Management System**  
+Design baseline: **Interactive Prototype V2.17.8** · Documentation: **MD-1** · วันที่ 22 ธันวาคม 2026 (Asia/Bangkok)
 
-Developed for Plush Studios.
+## สถานะจริง
+- STEP 07.03.1: ผู้ใช้ยืนยัน Private GitHub และ branch `feature/starter-v2.6` จากภาพหน้าจอ
+- STEP 07.03.2: ตรวจ ZIP ของ branch แล้ว: 37 ไฟล์ เป็น starter scaffold V2.6; ยังไม่มี application ที่รันได้, database migrations หรือ workflows ที่รันได้
+- STEP 07.03.3: จัดทำ master documentation เพื่อ review และ upload เข้า private repository; ยังไม่ได้ commit/merge หรือ deploy
+- Prototype V2.17.8 เป็น HTML offline, synthetic data, ทดลอง UI/logic เท่านั้น ไม่ใช่ระบบ Login/Payroll/Database/Integration ที่ใช้จริง
+- เป้าหมายค่าใช้จ่ายเพิ่มเติม 0 THB/เดือน ไม่รับประกัน; ไม่สมัครบริการเสียเงินหรืออัปเกรดอัตโนมัติโดยไม่ได้รับอนุมัติ
 
-## 📌 Project Overview
+## อ่านก่อนพัฒนา
+1. [Master index / วิธีใช้เอกสาร](docs/00-INDEX.md)
+2. [Requirements baseline](docs/02-requirements/BASELINE.md)
+3. [UX/UI](docs/02-requirements/UX_UI.md)
+4. [Permission matrix](docs/02-requirements/PERMISSIONS.md)
+5. [Open issues](docs/01-project/OPEN_ISSUES.md)
+6. [Acceptance tests](docs/07-testing/ACCEPTANCE_TESTS.md)
 
-An internal retail sales management system designed
-to support sales analytics, store operations,
-employee management, promotions, commissions,
-rewards and business administration.
+## Repository structure
+คง `apps/web`, `apps/api`, `database/migrations`, `database/seeds`, `packages`, `scripts`, `tests`, `.github/workflows` ตาม scaffold เดิม; แยกเอกสารใน `docs/`. รายละเอียด stack ใน [STACK](docs/03-architecture/STACK.md). ไม่มี code deployment ในแพ็กนี้
 
-## 🚧 Development Status
+## Configuration
+บริษัท Plush Studios · THB · ไทยหลัก/อังกฤษรอง · timezone Asia/Bangkok · สัปดาห์เริ่มวันจันทร์ · invitation only · private repository. Role display names: Administrator (เจ้าของระบบ), Manager, Staff (พนักงานหน้าร้าน). ชื่อ role ภายในฐานข้อมูลต้องคงเสถียรไม่อิงข้อความแสดงผล
 
-- Version: V2.6
-- Stage: Project Starter Scaffold
-- Repository: Private
-- Production deployment: Not started
-- Application: Not yet runnable
-- Real business data: Not included
+## Security
+อ่าน [SECURITY.md](SECURITY.md) ของ repository และ [Security controls](docs/04-security/SECURITY_CONTROLS.md). ห้ามนำรหัสผ่าน, credentials, เอกสารยอดขาย, ข้อมูลลูกค้า/พนักงานจริง, backups หรือไฟล์ payroll เข้า GitHub. ใช้ข้อมูลสังเคราะห์เท่านั้น. ไม่เปิด Public registration. ระบบจริงต้องตรวจสิทธิ์ฝั่ง server และทดสอบการแยกข้อมูลก่อนใช้ข้อมูลบริษัท
 
-## 🎯 Core Principles
-
-- 🔒 Security First
-- 💰 Zero Additional Cost Target
-- ⚖️ Fairness and Transparency
-- 🏢 Company Ownership
-- 👤 Employee Privacy
-- 📊 Single Source of Truth
-- 🛠️ Maintainability
-- 🎨 User-Friendly Visual Design
-
-## 🌐 System Configuration
-
-| Configuration | Setting |
-|---|---|
-| Project ID | ps-sale-management |
-| Company | Plush Studios |
-| Language | Thai / English |
-| Currency | THB |
-| Timezone | Asia/Bangkok |
-| Week Start | Monday |
-| Access | Invitation Only |
-| Repository | Private |
-
-## 📊 Planned Core Features
-
-- Company and Branch Sales Dashboard
-- Customer and Nationality Analytics
-- Traffic and Conversion Analytics
-- Daily Store Reports
-- Document Management and OCR
-- Sales Reconciliation
-- Promotion Management
-- Employee and Work Schedule Management
-- KPI and Sales Targets
-- Commission and Reward Management
-- Master Data Management
-- Customizable Dashboards
-- Approval and Audit Management
-- Security and Permission Management
-
-## 📁 Project Structure
-
-| Directory | Purpose |
-|---|---|
-| .github/ | Future CI and security workflows |
-| apps/ | Web application and API |
-| database/ | Database migrations and seeds |
-| docs/ | Project documentation |
-| packages/ | Shared business modules |
-| scripts/ | Maintenance and validation |
-| tests/ | Automated and security testing |
-
-## 🛡️ Security Policy
-
-- No public registration.
-- MFA and server-side authorization are required.
-- Access is restricted by role and permission.
-- Never commit real credentials or business data.
-- Never commit employee or customer records.
-- Never publish private business documents.
-- Security controls must be tested before deployment.
-
-See [SECURITY.md](SECURITY.md).
-
-## 💰 Zero Additional Cost Policy
-
-The project targets THB 0 in additional monthly
-operating costs.
-
-Free-tier limits and service compatibility must
-be verified before production deployment.
-
-No paid upgrades without Owner approval.
-
-## 📚 Documentation
-
-- [Project Requirements](docs/02-requirements/BASELINE.md)
-- [Technology Stack](docs/03-architecture/STACK.md)
-- [Project Status](docs/01-project/STATUS.md)
-- [Open Issues](docs/01-project/OPEN_ISSUES.md)
-- [Security Policy](SECURITY.md)
-- [Contribution Guidelines](CONTRIBUTING.md)
-- [Changelog](CHANGELOG.md)
-
-## ⚠️ Development Notice
-
-This repository currently contains a starter
-scaffold, not a production-ready application.
-
-No live credentials, production data, executable
-CI workflows or automatic deployment are included
-at this stage.
-
-## 🏢 Ownership
-
-Plush Studios — Private Internal Project.
-
-Unauthorized access, distribution or disclosure
-of confidential business information is prohibited.
+## Private development workflow
+สร้าง feature branch จาก branch ที่ตรวจแล้ว, review diff และ tests ก่อน merge; อย่าแก้ `main` โดยตรง. รายละเอียด [handover](docs/09-handover/HANDOVER.md). ดู [CHANGELOG.md](CHANGELOG.md) และ [STATUS](docs/01-project/STATUS.md). บริษัทเป็นเจ้าของบัญชี โค้ด และข้อมูล
