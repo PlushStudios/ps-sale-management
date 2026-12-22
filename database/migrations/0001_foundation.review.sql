@@ -1,4 +1,4 @@
--- DRAFT FOR REVIEW ONLY. No migration has been applied. Auth and app roles TBD.
+-- Initial development migration, executed on isolated DEV only. Not approved for production.
 -- Run on an isolated DEV database only after review. No live data seeds.
 BEGIN;
 CREATE SCHEMA ps;
