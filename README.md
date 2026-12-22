@@ -4,9 +4,11 @@
 Design baseline: **Interactive Prototype V2.17.8** · Documentation: **MD-1** · วันที่ 22 ธันวาคม 2026 (Asia/Bangkok)
 
 ## สถานะจริง
+- STEP 07.03.4: Master Documentation V2.17.8 รวมเข้า starter branch แล้ว (commit e240c6f); ตรวจสอบ GitHub Private และสร้าง development branch แยกแล้ว.
+- STEP 07.04–07.12: ติดตามหลักฐานล่าสุดที่ [Foundation Progress](docs/01-project/FOUNDATION_PROGRESS.md). ยังไม่ใช่ production; ยังไม่มีข้อมูลจริงหรือการ deploy.
 - STEP 07.03.1: ผู้ใช้ยืนยัน Private GitHub และ branch `feature/starter-v2.6` จากภาพหน้าจอ
 - STEP 07.03.2: ตรวจ ZIP ของ branch แล้ว: 37 ไฟล์ เป็น starter scaffold V2.6; ยังไม่มี application ที่รันได้, database migrations หรือ workflows ที่รันได้
-- STEP 07.03.3: จัดทำ master documentation เพื่อ review และ upload เข้า private repository; ยังไม่ได้ commit/merge หรือ deploy
+- STEP 07.03.3: จัดทำ master documentation เพื่อ review และ upload เข้า private repository; commit/merge เอกสารแล้ว; ยังไม่ได้ deploy
 - Prototype V2.17.8 เป็น HTML offline, synthetic data, ทดลอง UI/logic เท่านั้น ไม่ใช่ระบบ Login/Payroll/Database/Integration ที่ใช้จริง
 - เป้าหมายค่าใช้จ่ายเพิ่มเติม 0 THB/เดือน ไม่รับประกัน; ไม่สมัครบริการเสียเงินหรืออัปเกรดอัตโนมัติโดยไม่ได้รับอนุมัติ
 

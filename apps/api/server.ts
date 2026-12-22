@@ -1,0 +1,35 @@
+/** Local readiness endpoint only. No public data or demo role-switch auth. This is NOT production server. */
+import {createServer} from 'node:http';
+import {pathToFileURL} from 'node:url';
+export const progress={
+ baseline:'V2.17.8',
+ mode:'LOCAL_SYNTHETIC_ONLY',
+ stages:[
+ ['07.04','partial','Domain TypeScript and local readiness endpoint; React application not implemented'],
+ ['07.05','draft','PostgreSQL draft; no Neon connection or migration'],
+ ['07.06','partial','Pure permission policy, no login/session implementation'],
+ ['07.07','partial','Domain calculations, no complete UI/API or approved payroll'],
+ ['07.08','partial','Read-only sync staging contract; no live ZORT'],
+ ['07.09','partial','Quota/reconciliation functions; no Drive/OCR connection'],
+ ['07.10','partial','Timezone and reminder planning; no live scheduler'],
+ ['07.11','partial','Local tests only'],
+ ['07.12','blocked','Production and UAT gates not satisfied']
+ ]};
+export function makeServer(){
+ return createServer((req,res)=>{
+  res.setHeader('Cache-Control','no-store');
+  res.setHeader('X-Content-Type-Options','nosniff');
+  res.setHeader('Referrer-Policy','no-referrer');
+  res.setHeader('Content-Security-Policy',"default-src 'none'; frame-ancestors 'none'");
+  res.setHeader('Content-Type','application/json; charset=utf-8');
+  if(req.method==='GET'&&req.url==='/health'){res.end(JSON.stringify({status:'local',productionReady:false,baseline:progress.baseline}));return;}
+  if(req.method==='GET'&&req.url==='/progress'){res.end(JSON.stringify(progress));return;}
+  // Deliberate fail closed: a real session provider has not been configured.
+  res.statusCode=401;res.end(JSON.stringify({error:'AUTH_NOT_CONFIGURED'}));
+ });
+}
+if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
+ if(process.env.NODE_ENV==='production')throw new Error('PRODUCTION_DISABLED');
+ const port=Number(process.env.PORT||4178);
+ makeServer().listen(port,'127.0.0.1',()=>console.log('Local readiness: http://127.0.0.1:'+port+'/progress'));
+}

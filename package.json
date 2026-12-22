@@ -1,0 +1,14 @@
+{
+  "name": "ps-sale-management-foundation",
+  "version": "2.17.8-foundation.1",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "test": "node --test tests/unit/*.test.ts",
+    "check": "node scripts/validation/check-modules.mjs && node --test tests/unit/*.test.ts",
+    "dev": "node apps/api/server.ts"
+  }
+}
