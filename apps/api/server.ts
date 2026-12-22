@@ -6,10 +6,10 @@ export const progress={
  mode:'LOCAL_SYNTHETIC_ONLY',
  stages:[
  ['07.04','partial','Pinned dependencies and strict TypeScript check passed; React application pending'],
- ['07.05','partial','Neon Free Singapore DEV migrations tested; full schema pending'],
+ ['07.05','partial','Neon Free Singapore DEV schema and isolated staging tested; full schema pending'],
  ['07.06','partial','Better Auth synthetic login/reset/TOTP and identity guard tested; no live login or DB session integration'],
  ['07.07','partial','Private workspace/estimate RLS and read adapter tests; full UI/API and payroll gates pending'],
- ['07.08','partial','Read-only sync staging contract; no live ZORT'],
+ ['07.08','partial','Initial real ZORT aggregate and SKU staging; no published data or live recurring sync'],
  ['07.09','partial','Quota/reconciliation functions; no Drive/OCR connection'],
  ['07.10','partial','Timezone and reminder planning; no live scheduler'],
  ['07.11','partial','41 local tests, strict typecheck and three PostgreSQL rollback suites passed; end-to-end pending'],
