@@ -1,0 +1,13 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "ps-sale-management-beta",
+  "main": "worker.mjs",
+  "compatibility_date": "2026-12-23",
+  "workers_dev": true,
+  "preview_urls": false,
+  "d1_databases": [
+    { "binding": "BETA_DB", "database_name": "ps-beta-auth", "database_id": "REPLACE_WITH_D1_DATABASE_ID" }
+  ],
+  "vars": { "BETA_ORIGIN": "https://REPLACE_WITH_WORKER_HOST" },
+  "rules": [{"type":"Text","globs":["**/*.html"],"fallthrough":true}]
+}
