@@ -1,5 +1,5 @@
 import type {Actor} from '../shared/core.ts';
-type Action = 'overview.read'|'schedule.read'|'schedule.write'|'workspace.read'|'workspace.review'|'earnings.read'|'earnings.finalize'|'earnings.export'|'report.read'|'report.write'|'report.review'|'document.read'|'document.status'|'document.review'|'promotion.read'|'promotion.write'|'rule.approve'|'account.create'|'account.reset'|'master.write'|'export'|'audit.read'|'sync.retry'|'fairness.read';
+type Action = 'overview.read'|'schedule.read'|'schedule.write'|'workspace.read'|'workspace.review'|'earnings.read'|'earnings.finalize'|'earnings.export'|'report.read'|'report.write'|'report.review'|'document.read'|'document.status'|'document.review'|'promotion.read'|'promotion.write'|'rule.approve'|'account.create'|'account.reset'|'master.write'|'export'|'audit.read'|'sync.retry'|'fairness.read'|'performance.read';
 type Resource = Readonly<{companyId:string; employeeId?:string; branchId?:string; targetRole?:Actor['role']; createdBy?:string; published?:boolean}>;
 /** Pure policy. A server must construct Actor from a verified session, effective grants and assignments; NEVER from client inputs. */
 export function permits(actor:Actor|null,action:Action,resource:Resource):boolean{
@@ -19,7 +19,7 @@ export function permits(actor:Actor|null,action:Action,resource:Resource):boolea
     case 'report.read':case 'report.write':case 'document.read':return admin||(manager?branch&&delegated:branch);
     case 'report.review':case 'document.review':return admin||(manager&&branch&&delegated);
     case 'account.create':case 'account.reset':return admin?(resource.targetRole==='MANAGER'||resource.targetRole==='STAFF'):manager&&resource.targetRole==='STAFF'&&branch&&delegated;
-    case 'promotion.write':case 'master.write':case 'audit.read':case 'sync.retry':return admin||(manager&&delegated);
+    case 'promotion.write':case 'master.write':case 'audit.read':case 'sync.retry':case 'performance.read':return admin||(manager&&delegated);
     case 'fairness.read':return admin;
     default:return false;
   }
