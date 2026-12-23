@@ -85,7 +85,7 @@ function Shell({me,startOnSchedule,onSwitched,onSignOut}:{me:Me;startOnSchedule:
         </div>
       </header>
       {failed&&<div className="error" role="alert">{failed}</div>}
-      <div className="notice">โหมดผู้พัฒนา · ข้อมูลจำลองทั้งหมด · {me.storage==='neon'?'บันทึกในฐานข้อมูลทดลอง ทุกคนเห็นตรงกัน · ห้ามกรอกข้อมูลจริง':<>{LINK?'การแก้ไขอาจหายได้ทุกเมื่อ ห้ามกรอกข้อมูลจริง':'การแก้ไขจะหายเมื่อปิดแอป'} · ยังไม่ได้เชื่อม Neon</>}{me.storage==='neon'&&page!=='schedule'&&page!=='report'?' · เมนูนี้เก็บในหน่วยความจำ อาจหายได้':''}</div>
+      <div className="notice">โหมดผู้พัฒนา · ข้อมูลจำลองทั้งหมด · {me.storage==='neon'?'บันทึกในฐานข้อมูลทดลอง ทุกคนเห็นตรงกัน · ห้ามกรอกข้อมูลจริง':<>{LINK?'การแก้ไขอาจหายได้ทุกเมื่อ ห้ามกรอกข้อมูลจริง':'การแก้ไขจะหายเมื่อปิดแอป'} · ยังไม่ได้เชื่อม Neon</>}</div>
       {late>0&&!more&&page!=='report'&&page!=='actions'&&<div className="notice" role="status">🔔 มีรายงานเลยกำหนดส่ง {late} รายการ <button onClick={()=>go('actions')}>เปิดดู</button></div>}
       {more?<div className="panel"><div className="grid settingsgrid">{order.filter(p=>!tabs.includes(p)).map(p=>button(p,false))}</div></div>
         :page==='schedule'?<SchedulePage me={me}/>
