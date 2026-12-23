@@ -3,17 +3,18 @@ import type {SessionResult} from '../auth/session-boundary.ts';
 import {rangeDays} from '../shared/core.ts';
 type Authed=Extract<SessionResult,{ok:true}>;
 type Range={from:string;to:string};
-type QueryConnection=Pick<PoolClient,'query'|'release'>;
-type QueryPool={connect():Promise<QueryConnection>};
+export type QueryConnection=Pick<PoolClient,'query'|'release'>;
+export type QueryPool={connect():Promise<QueryConnection>};
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 function validate(s:Authed,range:Range){
  if(!s.ok||!s.actor.active||s.subject!==s.actor.userId||!uuid.test(s.actor.companyId)||!uuid.test(s.actor.employeeId))throw new Error('UNAUTHENTICATED');
  rangeDays(range);
 }
-async function scoped<T>(pool:QueryPool,s:Authed,fn:(client:QueryConnection)=>Promise<T>){
+/** One transaction as the signed-in person, under the restricted role. Read-only unless a fixed server-side `begin` says otherwise. */
+export async function scoped<T>(pool:QueryPool,s:Authed,fn:(client:QueryConnection)=>Promise<T>,begin='BEGIN READ ONLY'){
  const c=await pool.connect();let destructiveRelease=false;
  try{
-  await c.query('BEGIN READ ONLY');
+  await c.query(begin);
   // Dedicated server login is not provisioned. Refuse owner/elevated/login class before switching.
   const login=await c.query<{safe:boolean}>("SELECT NOT (rolsuper OR rolbypassrls OR rolcreaterole OR rolcreatedb) AND rolcanlogin AND NOT EXISTS (SELECT 1 FROM pg_namespace n WHERE n.nspname='ps' AND n.nspowner=pg_roles.oid) AS safe FROM pg_roles WHERE rolname=session_user");
   if(login.rows.length!==1||login.rows[0].safe!==true)throw new Error('UNSAFE_DATABASE_LOGIN');
