@@ -2,6 +2,21 @@
 
 เอกสารนี้ระบุสถานะของ **แบบและข้อกำหนด** ไม่ใช่เวอร์ชัน production release
 
+## v1 local demo — 2026-12-23
+- เพิ่มกติกาตารางงาน (`packages/schedule`): กันกะซ้อน, เตือนคนไม่พอ, คำนวณชั่วโมงสุทธิ/ปกติ/OT, สลับกะ, ยืนยันเวลาจริงโดย Administrator คนอื่น, ประวัติการแก้ไข
+- เพิ่มหน้าเว็บ (`apps/web`) ตาม CSS ของ prototype V2.17.8: Calendar, Actual Hours, My Workspace; เมนูอื่นแสดงว่ายังไม่เปิดใช้
+- เพิ่ม API จำลอง (`apps/api/demo`) ใช้ได้เฉพาะในเครื่อง ข้อมูลอยู่ในหน่วยความจำ; `apps/api/server.ts` ไม่เปลี่ยน
+- เพิ่มแท็บ OT ตาม prototype: เฉพาะเวลาจริงที่มี OT แสดงเป็นชั่วโมง ไม่มียอดเงิน
+- เพิ่มแท็บ Assignment ตาม prototype: งาน (Store/Live/Substitute) ตามช่วงกะ ใช้เวลาจริงถ้าบันทึกแล้ว ไม่เช่นนั้นใช้แผน และระบุแหล่งข้อมูลทุกแถว
+- เพิ่มล็อกอินด้วยบัญชีทดสอบ (อ่านจาก `.env.demo` ซึ่งไม่เข้า Git) และ dropdown "ดูในสิทธิ์" สำหรับผู้พัฒนา; กติกาสิทธิ์ของแต่ละบทบาทไม่เปลี่ยน
+- แก้ Actual Hours: เมื่อกรองสาขา นับเฉพาะชั่วโมงของสาขานั้นในวันที่ทำหลายสาขา
+- รัน: `npm run dev:demo` · ตรวจ: `npm run check`
+- เพิ่ม migration 0005 (วันทำงาน/ลา, กันกะซ้อน, จำนวนคน, ประวัติ, สิทธิ์เขียนตาม role) พร้อมชุดตรวจ SQL
+- 2026-12-23: รัน 0001–0005 บน Neon branch `schedule-v1-test` (สร้างจาก `main` ที่ว่าง) สำเร็จ; ชุดตรวจ 0002 ผ่านก่อนลง 0005 และ 0003, 0004, 0005 ผ่านหลังลง 0005 — **ยังไม่ได้รัน 0005 บน `development-v2.17.8` หรือ `main`**
+- เพิ่มโหมดลิงก์ทดสอบบน Vercel (`apps/api/demo/hosted.ts`, `npm run build:link`): ข้อมูลจำลองเท่านั้น, ล็อกอินเดิม, อัปโหลดเฉพาะไฟล์ที่ build แล้ว, ปิดอยู่จนกว่าจะตั้ง `DEMO_USERNAME`/`DEMO_PASSWORD` ใน Vercel; เซสชันเป็น cookie ที่ลงลายเซ็น; ใส่รหัสผิด 5 ครั้งล็อกตามผู้ใช้แต่ละ IP ต่อหนึ่งสำเนาของเซิร์ฟเวอร์
+- 2026-12-23: deploy ที่ https://ps-sale-management-test.vercel.app (โปรเจกต์ `ps-sale-management-test`, repo ยังเป็น Private)
+- ยังไม่มีล็อกอินจริงรายบุคคล และแอปยังไม่ต่อ Neon
+
 ## V2.17.8 / MD-1 — 2026-12-22
 - สรุปคำสั่งล่าสุดเป็น master documentation พร้อม requirement IDs, matrix ของสิทธิ์, logical data model, วิธีคำนวณ/ตรวจสอบ, integration, security, test gates และ open issues.
 - ตารางงาน Staff ดูทุกสาขาและรายบุคคลแบบอ่านอย่างเดียว; Calendar, Actual Hours, OT, Assignment. Fairness เฉพาะ Administrator; ไม่เปิด private reasons.
