@@ -1,0 +1,13 @@
+{
+  "framework": null,
+  "installCommand": "npm ci",
+  "buildCommand": "node -e \"console.log('Server-only beta; no static data')\"",
+  "outputDirectory": "public",
+  "functions": {"api/beta.mjs": {"includeFiles": "private/prototype.html"}},
+  "rewrites": [
+    {"source": "/", "destination": "/api/beta?route=/"},
+    {"source": "/login", "destination": "/api/beta?route=/login"},
+    {"source": "/beta", "destination": "/api/beta?route=/beta"},
+    {"source": "/logout", "destination": "/api/beta?route=/logout"}
+  ]
+}
