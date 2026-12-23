@@ -3,6 +3,7 @@ import {isNonWorking} from '../../../../packages/schedule/rules.ts';
 import type {Kind} from '../../../../packages/schedule/rules.ts';
 import {ActualHours} from '../components/ActualHours.tsx';
 import {DayEditor} from '../components/DayEditor.tsx';
+import {Fairness} from '../components/Fairness.tsx';
 import {Staffing} from '../components/Staffing.tsx';
 import type {ActualMode} from '../lib/actual.ts';
 import {api} from '../lib/api.ts';
@@ -10,7 +11,7 @@ import type {Day, HistoryItem, Me, Schedule} from '../lib/api.ts';
 import {dayLabel, daysIn, hours, move, rangeOf, weekday, weekdayNames} from '../lib/dates.ts';
 import type {Mode} from '../lib/dates.ts';
 
-type Tab='Calendar'|ActualMode;
+type Tab='Calendar'|ActualMode|'Fairness';
 const TABS:readonly Tab[]=['Calendar','Actual Hours','OT','Assignment'];
 export type Selection=Readonly<{employeeId:string;date:string;kind:Kind;adding?:boolean}>;
 export const statusText=(s:string)=>s==='LEAVE'?'ลา':s;
@@ -39,7 +40,7 @@ export function SchedulePage({me}:{me:Me}){
 
   return <>
     <div className="tabs" role="group" aria-label="มุมมองตารางงาน">
-      {TABS.map(t=><button key={t} className={tab===t?'selected':''} aria-pressed={tab===t} onClick={()=>change(()=>setTab(t))}>{t}</button>)}
+      {(me.role==='ADMINISTRATOR'?[...TABS,'Fairness' as const]:TABS).map(t=><button key={t} className={tab===t?'selected':''} aria-pressed={tab===t} onClick={()=>change(()=>setTab(t))}>{t}</button>)}
     </div>
     <div className="panel">
       <h2>ตารางงานพนักงาน</h2>
@@ -61,7 +62,7 @@ export function SchedulePage({me}:{me:Me}){
           <Calendar data={ready} mode={mode} branch={branch} detailed={!!employee} today={me.today} visible={visible} onOpen={setOpen}/>
           {open&&<DayEditor key={`${open.kind}${open.employeeId}${open.date}${open.adding}`} me={me} data={ready} selection={open} onSelect={setOpen} onClose={()=>setOpen(null)} onDone={done} onReload={load}/>}
           <Staffing data={ready} date={date} branch={branch} onSaved={done}/>
-        </>:<>
+        </>:tab==='Fairness'?<Fairness from={from} to={to} branch={branch} employee={employee}/>:<>
           {open&&<DayEditor key={`${open.kind}${open.employeeId}${open.date}`} me={me} data={ready} selection={open} onSelect={setOpen} onClose={()=>setOpen(null)} onDone={done} onReload={load}/>}
           <ActualHours mode={tab} data={ready} today={me.today} date={date} branch={branch} employee={employee} onOpen={setOpen}/>
         </>}
