@@ -14,13 +14,13 @@ type DetailRow={branch_id:string;date:string;submitted_by:string|null;submitter:
 type CorrectionRow={id:string;branch_id:string;date:string;reason:string;files:number;status:Correction['status'];requested_by:string;requester:string;at:string};
 type LogRow={at:string;actor:string;event_type:string;branch_id:string;date:string;before_value:string|null;after_value:string|null;reason:string|null};
 
-const READ='BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY', WRITE='BEGIN ISOLATION LEVEL REPEATABLE READ';
+export const READ='BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY', WRITE='BEGIN ISOLATION LEVEL REPEATABLE READ';
 const ISO=(column:string)=>`to_char(${column} AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.MS"Z"')`;
 const money=(v:Money)=>v===null?null:Number(v); // pg returns bigint as text; the rules keep amounts within safe integers
 const person=(id:string|null,name:string|null)=>id?{id,name:name??'—'}:null;
 
 /** Database refusals become the same kind of answer the rules give. Nothing internal reaches the browser. */
-function translate(e:unknown):unknown{
+export function translate(e:unknown):unknown{
   if(e instanceof ScheduleError) return e;
   const code=(e as {code?:unknown}|null)?.code;
   if(code==='23505'||code==='40001'||code==='40P01') return reportConflict();
