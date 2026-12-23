@@ -6,6 +6,8 @@ import {SchedulePage} from './pages/SchedulePage.tsx';
 import {WorkspacePage} from './pages/WorkspacePage.tsx';
 import logo from './styles/logo.webp';
 
+/** The built version is the shared test link; the dev server is the local demo. */
+const LINK=import.meta.env.PROD;
 type Page='overview'|'report'|'schedule'|'promotion'|'earnings'|'actions'|'settings';
 const LABEL:Record<Page,string>={overview:'📊 ภาพรวม',report:'📝 รายงานประจำวัน',schedule:'📅 ตารางงาน',promotion:'🏷️ โปรโมชั่น',earnings:'💎 รายได้และรางวัล',actions:'🔔 ศูนย์ดำเนินการ',settings:'⚙️ ตั้งค่า'};
 const STAFF_LABEL:Partial<Record<Page,string>>={earnings:'💎 My Workspace',actions:'🔔 การแจ้งเตือน'};
@@ -60,7 +62,7 @@ function Shell({me,startOnSchedule,onSwitched,onSignOut}:{me:Me;startOnSchedule:
     <aside>
       <img className="brandlogo" src={logo} alt="Plush Studios"/><small>SALE MANAGEMENT · V2.17.8</small>
       <nav aria-label="เมนูหลัก">{order.map(p=>button(p))}</nav>
-      <div className="sidefoot">🔒 LOCAL DEMO<br/><small>ข้อมูลจำลอง</small></div>
+      <div className="sidefoot">🔒 {LINK?'TEST LINK':'LOCAL DEMO'}<br/><small>ข้อมูลจำลอง</small></div>
     </aside>
     <main>
       <header>
@@ -71,7 +73,7 @@ function Shell({me,startOnSchedule,onSwitched,onSignOut}:{me:Me;startOnSchedule:
         </div>
       </header>
       {failed&&<div className="error" role="alert">{failed}</div>}
-      <div className="notice">โหมดผู้พัฒนา · ข้อมูลจำลองทั้งหมด · การแก้ไขจะหายเมื่อปิดแอป · ยังไม่ได้เชื่อม Neon</div>
+      <div className="notice">โหมดผู้พัฒนา · ข้อมูลจำลองทั้งหมด · {LINK?'การแก้ไขอาจหายได้ทุกเมื่อ ห้ามกรอกข้อมูลจริง':'การแก้ไขจะหายเมื่อปิดแอป'} · ยังไม่ได้เชื่อม Neon</div>
       {more?<div className="panel"><div className="grid settingsgrid">{order.filter(p=>!tabs.includes(p)).map(p=>button(p,false))}</div></div>
         :page==='schedule'?<SchedulePage me={me}/>
         :page==='earnings'&&staff?<WorkspacePage me={me} openSchedule={()=>go('schedule')}/>
