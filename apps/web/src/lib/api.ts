@@ -5,7 +5,7 @@ import type {Issue} from '../../../../packages/schedule/rules.ts';
 /** Fired when the server no longer recognises the session (expired or restarted). */
 export const SIGNED_OUT='ps-signed-out';
 export type View='administrator'|'manager'|'staff';
-export type Me=Readonly<{view:View;name:string;role:'ADMINISTRATOR'|'MANAGER'|'STAFF';employeeId:string;today:string}>;
+export type Me=Readonly<{view:View;name:string;role:'ADMINISTRATOR'|'MANAGER'|'STAFF';employeeId:string;today:string;storage:'memory'|'neon'}>;
 export type Schedule=ReturnType<ScheduleService['schedule']>;
 export type Day=Schedule['planned'][number];
 export type HistoryItem=ReturnType<ScheduleService['history']>[number];
@@ -14,7 +14,7 @@ export class ApiError extends Error {
   constructor(status:number,message:string,issues:readonly Issue[]=[]){super(message);this.status=status;this.issues=issues;}
 }
 const OFFLINE='เชื่อมต่อไม่ได้ ยังไม่ยืนยันว่าบันทึกแล้ว กรุณาลองใหม่';
-async function call<T>(method:string,path:string,body?:unknown):Promise<T>{
+export async function call<T>(method:string,path:string,body?:unknown):Promise<T>{
   let response:Response;
   try{response=await fetch('/api'+path,{method,credentials:'same-origin',headers:{'x-ps-request':'1',...(body===undefined?{}:{'content-type':'application/json'})},...(body===undefined?{}:{body:JSON.stringify(body)})});}
   catch{throw new ApiError(0,OFFLINE);}
