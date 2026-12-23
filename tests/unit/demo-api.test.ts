@@ -114,3 +114,17 @@ test('Demo server refuses to start in production mode or without credentials',()
   const old=process.env.NODE_ENV;process.env.NODE_ENV='production';
   try{assert.throws(()=>makeDemoServer({credentials}),/PRODUCTION_DISABLED/);}finally{if(old===undefined) delete process.env.NODE_ENV;else process.env.NODE_ENV=old;}
 });
+
+test('Other menus: session required, role decided on the server, exports are files',()=>withServer(async call=>{
+  const paths=['overview?from=2026-12-01&to=2026-12-20','report?branchId=siam&date=2026-12-22','promotions','earnings?month=2026-12','actions','settings','export?kind=overview&format=csv&from=2026-12-01&to=2026-12-20'];
+  for(const p of paths) assert.equal((await call('GET','/api/ops/'+p)).status,401);
+  const staff=await signInAs(call,'staff');
+  for(const p of paths.slice(0,6)) assert.equal((await call('GET','/api/ops/'+p,undefined,staff.cookie)).status,200,p);
+  assert.equal((await call('GET','/api/ops/'+paths[1],undefined,staff.cookie)).body.report,null);
+  assert.equal((await call('GET','/api/ops/'+paths[6],undefined,staff.cookie)).status,403);
+  assert.equal((await call('POST','/api/ops/settings/delegation',{id:'export',on:true,role:'ADMINISTRATOR'},staff.cookie)).status,403);
+  assert.equal((await call('POST','/api/ops/requests/send',{kind:'WORK',message:'x'},staff.cookie,{})).status,403);
+  assert.equal((await call('POST','/api/ops/requests/send',{kind:'WORK'},staff.cookie)).status,422);
+  assert.equal((await call('POST','/api/ops/constructor',{},staff.cookie)).status,404);
+  assert.equal((await call('GET','/api/ops/nothing',undefined,staff.cookie)).status,404);
+}));
