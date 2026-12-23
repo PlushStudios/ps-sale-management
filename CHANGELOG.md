@@ -11,7 +11,11 @@
 - เพิ่มล็อกอินด้วยบัญชีทดสอบ (อ่านจาก `.env.demo` ซึ่งไม่เข้า Git) และ dropdown "ดูในสิทธิ์" สำหรับผู้พัฒนา; กติกาสิทธิ์ของแต่ละบทบาทไม่เปลี่ยน
 - แก้ Actual Hours: เมื่อกรองสาขา นับเฉพาะชั่วโมงของสาขานั้นในวันที่ทำหลายสาขา
 - รัน: `npm run dev:demo` · ตรวจ: `npm run check`
-- ยังไม่มีล็อกอินจริง, Neon, migration หรือ deploy
+- เพิ่ม migration 0005 (วันทำงาน/ลา, กันกะซ้อน, จำนวนคน, ประวัติ, สิทธิ์เขียนตาม role) พร้อมชุดตรวจ SQL
+- 2026-12-23: รัน 0001–0005 บน Neon branch `schedule-v1-test` (สร้างจาก `main` ที่ว่าง) สำเร็จ; ชุดตรวจ 0002 ผ่านก่อนลง 0005 และ 0003, 0004, 0005 ผ่านหลังลง 0005 — **ยังไม่ได้รัน 0005 บน `development-v2.17.8` หรือ `main`**
+- เพิ่มโหมดลิงก์ทดสอบบน Vercel (`apps/api/demo/hosted.ts`, `npm run build:link`): ข้อมูลจำลองเท่านั้น, ล็อกอินเดิม, อัปโหลดเฉพาะไฟล์ที่ build แล้ว, ปิดอยู่จนกว่าจะตั้ง `DEMO_USERNAME`/`DEMO_PASSWORD` ใน Vercel; เซสชันเป็น cookie ที่ลงลายเซ็น; ใส่รหัสผิด 5 ครั้งล็อกตามผู้ใช้แต่ละ IP ต่อหนึ่งสำเนาของเซิร์ฟเวอร์
+- 2026-12-23: deploy ที่ https://ps-sale-management-test.vercel.app (โปรเจกต์ `ps-sale-management-test`, repo ยังเป็น Private)
+- ยังไม่มีล็อกอินจริงรายบุคคล และแอปยังไม่ต่อ Neon
 
 ## V2.17.8 / MD-1 — 2026-12-22
 - สรุปคำสั่งล่าสุดเป็น master documentation พร้อม requirement IDs, matrix ของสิทธิ์, logical data model, วิธีคำนวณ/ตรวจสอบ, integration, security, test gates และ open issues.
