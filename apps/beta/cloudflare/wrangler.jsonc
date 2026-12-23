@@ -1,0 +1,29 @@
+{
+  "name": "ps-sale-management-beta",
+  "main": "worker.mjs",
+  "compatibility_date": "2026-12-23",
+  "workers_dev": true,
+  "preview_urls": false,
+  "d1_databases": [
+    {
+      "binding": "BETA_DB",
+      "database_name": "ps-beta-auth",
+      "database_id": "b7608213-30e0-4479-958f-da482e6b10dc"
+    }
+  ],
+  "vars": {
+    "BETA_ORIGIN": "https://ps-sale-management-beta.kklomnntw.workers.dev"
+  },
+  "rules": [
+    {
+      "type": "Text",
+      "globs": [
+        "**/*.html"
+      ],
+      "fallthrough": true
+    }
+  ],
+  "observability": {
+    "enabled": false
+  }
+}
