@@ -1,0 +1,35 @@
+npm warn Unknown env config "http-proxy". This will stop working in the next major version of npm. See `npm help npmrc` for supported config options.
+
+> ps-sale-management-foundation@2.17.8-foundation.1 check
+> node scripts/validation/check-modules.mjs && node --test tests/unit/*.test.ts
+
+All runtime modules loaded successfully (not TypeScript static typecheck)
+✔ date range inclusive and at most 90 days (1.759107ms)
+✔ no cross-company access, unauthorized or inactive actor (0.251933ms)
+✔ staff reads all team schedules, own earnings only (0.170192ms)
+✔ Manager reads employees but export delegated; Fairness admin only (0.157684ms)
+✔ no self approval, staff cannot elevate; accounts follow hierarchy (0.157453ms)
+✔ staff document status broadcast, files restricted (0.14182ms)
+✔ schedule projection removes pay and private absence reasons (0.30999ms)
+✔ sales KPIs distinct bills and cancellation denominator (0.464038ms)
+✔ unknown or zero returns N/A (0.542044ms)
+✔ daily commission preserves residual, proportional minutes (1.026912ms)
+✔ OT excluded and overlapping work rejected (0.334385ms)
+✔ monthly tier mode explicit (0.272343ms)
+✔ SKU terminal size wildcard and conflicts (0.576425ms)
+✔ document difference and only approved not-applicable cleared (0.22944ms)
+✔ sync only complete, idempotent, no destructive deletion (0.997819ms)
+✔ unconfigured ZORT fails closed (0.411149ms)
+✔ Bangkok daily sync, month end leap year and 15-minute reminders (0.350709ms)
+✔ local readiness server denies protected routes even forged role headers (66.396545ms)
+✔ Manager report access requires delegated action AND assigned branch (0.179536ms)
+✔ Staff promotion reads published only (0.084245ms)
+✔ split shift capped across branches for one calendar day (0.321807ms)
+ℹ tests 21
+ℹ suites 0
+ℹ pass 21
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 365.646255
