@@ -1,0 +1,38 @@
+@layer theme, prototype, app, utilities;
+@import "tailwindcss/theme.css" layer(theme);
+@import "./prototype.css" layer(prototype);
+@import "tailwindcss/utilities.css" layer(utilities);
+
+@theme {
+  --color-soft: #ECEBE7;
+  --color-blush: #F1DEE0;
+  --color-honey: #E5C29C;
+  --color-midnight: #15110B;
+  --color-caramel: #805625;
+  --color-amber: #A95028;
+  --color-sky: #006E94;
+  --color-pulse: #ED2263;
+  --color-ok: #27845C;
+}
+/* Prototype tokens, plus parts it has no equivalent for: shortage, errors, confirm step, sign-in. */
+@layer app {
+  :root{--soft:#ECEBE7;--blush:#F1DEE0;--honey:#E5C29C;--midnight:#15110B;--caramel:#805625;--amber:#A95028;--sky:#006E94;--pulse:#ED2263}
+  .short{display:inline-block;margin-top:4px;padding:3px 6px;border-radius:6px;background:#fff0d8;color:#85400e;font-size:11px;font-weight:700}
+  .green{color:#27845c}
+  .error{background:#fdeaea;border:1px solid #d99b9b;color:#8a1f1f;padding:12px;border-radius:9px;margin:12px 0}
+  .confirm{background:#fff0d8;border:1px solid var(--honey);padding:12px;border-radius:9px;margin:12px 0}
+  .confirm p{margin:5px 0}
+  .signin{max-width:430px;margin:8vh auto;padding:0 14px}
+  .signin label{display:block;margin:12px 0}
+  .signin input{display:block;width:100%;margin-top:5px;min-height:44px}
+  .signin button{display:block;width:100%;margin:16px 0 4px;min-height:48px}
+  .viewas{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+  .viewas label{display:flex;align-items:center;gap:8px}
+  .signin .brand{background:var(--midnight);border-radius:12px;padding:14px}
+  .history{width:100%;font-size:13px;list-style:none;margin:0;padding:0 0 12px}
+  .history li{padding:9px 0;border-bottom:1px solid #eee5dc;overflow-wrap:anywhere}
+  .history small{display:block;color:#625a50;line-height:1.5}
+  .toast{position:fixed;right:18px;bottom:18px;z-index:9;background:#176343;color:#fff;padding:12px 16px;border-radius:10px;max-width:calc(100vw - 36px)}
+  .tabs button:disabled{opacity:1;color:#6d655c;background:#f3f1ec}
+  @media(max-width:760px){.toast{bottom:78px}main button,main select,main input{min-height:44px}}
+}
