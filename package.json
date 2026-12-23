@@ -10,15 +10,25 @@
     "test": "node --test tests/unit/*.test.ts",
     "check": "npm run typecheck && node scripts/validation/check-modules.mjs && node --test tests/unit/*.test.ts",
     "dev": "node apps/api/server.ts",
-    "typecheck": "tsc --noEmit"
+    "dev:demo": "node scripts/dev/demo.ts",
+    "build:web": "vite build --config apps/web/vite.config.ts",
+    "typecheck": "tsc --noEmit && tsc -p apps/web/tsconfig.json"
   },
   "dependencies": {
     "better-auth": "1.7.31",
-    "pg": "8.23.1"
+    "pg": "8.23.1",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
   },
   "devDependencies": {
+    "@tailwindcss/vite": "4.3.5",
     "@types/node": "24.19.5",
     "@types/pg": "8.23.1",
-    "typescript": "7.1.2"
+    "@types/react": "19.3.4",
+    "@types/react-dom": "19.3.0",
+    "@vitejs/plugin-react": "6.4.0",
+    "tailwindcss": "4.3.5",
+    "typescript": "7.1.2",
+    "vite": "8.4.5"
   }
 }
