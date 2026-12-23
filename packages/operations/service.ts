@@ -1,5 +1,5 @@
 /** Use cases behind the menus other than the schedule: overview, daily report, promotions, earnings, action center, settings.
- *  State is in memory. Actor must come from a verified server session, never from client input. */
+ *  Daily reports live in a ReportStore (memory or Neon); everything else is in memory. Actor must come from a verified server session, never from client input. */
 import {bangkokParts, count, dateOnly, rangeDays, satang, sum} from '../shared/core.ts';
 import type {Actor} from '../shared/core.ts';
 import type {Cell, Sheet} from '../shared/export.ts';
@@ -13,17 +13,13 @@ import {CHANNELS, PAYMENTS, overview, storeTakings, summary} from './analytics.t
 import type {Order, Payment, SalesSource} from './analytics.ts';
 import {estimateMonth, rowTotal} from './earnings.ts';
 import type {EarningsRow, RuleSet, Tier} from './earnings.ts';
+import {REPORT_EVENTS, memoryReports, reportConflict as conflict, reportKey} from './report-store.ts';
+import type {Decision, DocState, Report, ReportBook, ReportInput, ReportLog, ReportStore, Who} from './report-store.ts';
+export type {DocState, ReportInput, Traffic} from './report-store.ts';
 
 type Roster=ReturnType<ScheduleService['schedule']>;
-type Who=Readonly<{id:string;name:string}>;
 export const REPORT_DOCS=documentTypes.slice(0,6);
 export const DELEGATIONS=['report.read','report.write','report.review','document.read','document.review','promotion.write','master.write','audit.read','export','earnings.export','performance.read'] as const;
-export type DocState=Readonly<{status:'MISSING'|'UPLOADED'|'NOT_APPLICABLE'|'PENDING';files:number;reason:string}>;
-export type Traffic=Readonly<{passer:number|null;visitor:number|null;buyer:number|null}>;
-export type ReportInput=Readonly<{branchId:string;date:string;docs:readonly DocState[];amounts:Readonly<Record<Payment,number|null>>;traffic:Traffic;nations:readonly {code:string;count:number}[];tags:readonly string[];note:string;expectedVersion:number}>;
-type Report=Omit<ReportInput,'expectedVersion'>&Readonly<{status:'DRAFT'|'SUBMITTED'|'VERIFIED';version:number;submittedBy:Who|null;submittedAt:string|null;verifiedBy:Who|null}>;
-type Decision='PENDING'|'APPROVED'|'REJECTED';
-type Correction={id:string;branchId:string;date:string;reason:string;files:number;by:Who;at:string;status:Decision;decidedBy:Who|null};
 export type PromotionInput=Readonly<{id?:string;name:string;type:string;detail:string;branchIds:readonly string[];from:string;to:string;expectedVersion:number}>;
 type Promotion=Omit<PromotionInput,'expectedVersion'|'id'>&{id:string;status:'DRAFT'|Decision|'ARCHIVED';version:number;by:Who;decidedBy:Who|null;replaces:string|null};
 type RuleVersion={id:string;version:number;month:string;data:RuleSet;status:Decision;by:Who;at:string;reason:string;decidedBy:Who|null};
@@ -37,7 +33,6 @@ export const LISTS=['tags','promotionTypes'] as const;
 type ListKey=typeof LISTS[number];
 
 const fail=(status:number,code:string,message:string)=>new ScheduleError(status,code,message);
-const conflict=()=>fail(409,'VERSION_CONFLICT','ข้อมูลเปลี่ยนแล้ว กรุณาโหลดใหม่ก่อนแก้ไข');
 const iso=(ms:number)=>new Date(ms).toISOString().slice(0,10);
 export const plusDays=(d:string,n:number)=>iso(Date.parse(d+'T00:00:00Z')+n*86400000);
 const datesIn=(from:string,to:string)=>{const out:string[]=[];for(let d=from;d<=to;d=plusDays(d,1)) out.push(d);return out;};
@@ -51,11 +46,11 @@ const emptyAmounts=():Record<Payment,number|null>=>({Cash:null,Card:null,QR:null
 /** Which payments each document proves; a document cannot be "not applicable" when the reference shows money. */
 const PROVES:Readonly<Record<number,readonly Payment[]>>={1:['Card'],2:['QR'],3:['Alipay','WeChat']};
 
-export type OperationsOptions=Readonly<{companyId:string;names:Readonly<Record<string,string>>;sales:SalesSource;schedule:(from:string,to:string)=>Promise<Roster>;now?:()=>Date}>;
+export type OperationsOptions=Readonly<{companyId:string;names:Readonly<Record<string,string>>;sales:SalesSource;schedule:(from:string,to:string)=>Promise<Roster>;reports?:ReportStore;now?:()=>Date}>;
 export function createOperations(options:OperationsOptions){
   const {companyId,sales}=options, now=options.now??(()=>new Date()), resource={companyId};
-  const reports=new Map<string,Report>(), statements=new Map<string,Statement>();
-  const corrections:Correction[]=[], adjustments:Adjustment[]=[], requests:PrivateRequest[]=[], feedback:{at:string;by:Who;message:string}[]=[], exports:{at:string;by:Who;kind:string;format:string;scope:string;rows:number}[]=[];
+  const statements=new Map<string,Statement>();
+  const adjustments:Adjustment[]=[], requests:PrivateRequest[]=[], feedback:{at:string;by:Who;message:string}[]=[], exports:{at:string;by:Who;kind:string;format:string;scope:string;rows:number}[]=[];
   const promotions:Promotion[]=[], rules:RuleVersion[]=[], log:LogEntry[]=[], mapping:{id:string;kind:'exact'|'size2'|'nameColor';key:string;collectionId:string}[]=[];
   const lists:Record<ListKey,ListItem[]>={tags:['ฝนตกหนัก','อากาศร้อน','กรุ๊ปทัวร์','งาน Event','ลูกค้าน้อย','ลูกค้าเยอะ','สินค้าขาดไซซ์','ลูกค้าสนใจโปรโมชั่น','ปัจจัยจากห้าง','อื่น ๆ'].map(name=>({name,active:true})),
     promotionTypes:['Percentage','Fixed price','Bundle','BOGO'].map(name=>({name,active:true}))};
@@ -65,6 +60,9 @@ export function createOperations(options:OperationsOptions){
   const nextId=(p:string)=>`${p}-${++seq}`;
   const at=()=>now().toISOString(), clock=()=>bangkokParts(now());
   const who=(a:Actor):Who=>({id:a.userId,name:options.names[a.userId]??'—'});
+  /** Reports identify people by employee id, the same id the database checks. */
+  const person=(a:Actor):Who=>({id:a.employeeId,name:options.names[a.userId]??'—'});
+  const store=options.reports??memoryReports(a=>person(a).name,now);
   /** Yesterday's orders arrive with the 09:00 sync; nothing newer is shown as if it were complete. */
   const through=()=>plusDays(clock().date,clock().hour<9?-2:-1);
   const record=(a:Actor,area:string,action:string,label:string,before='',after='',reason='')=>{log.push(Object.freeze({id:log.length+1,at:at(),actor:who(a).name,area,action,label,before,after,reason}));};
@@ -107,11 +105,10 @@ export function createOperations(options:OperationsOptions){
   }
 
   /* ---------- Daily report ---------- */
-  const reportKey=(branchId:string,date:string)=>`${branchId}|${date}`;
   function takings(r:Roster,branchId:string,date:string){return date>through()?null:storeTakings(ordersOf(r,branchId,date));}
   /** Older demo days start as finished reports built from the same synthetic orders. */
-  function reportFor(r:Roster,branchId:string,date:string):Report{
-    const saved=reports.get(reportKey(branchId,date));if(saved) return saved;
+  function reportFor(book:ReportBook,r:Roster,branchId:string,date:string):Report{
+    const saved=book.reports.get(reportKey(branchId,date));if(saved) return saved;
     const base={branchId,date,tags:[],note:''}, today=clock().date;
     if(date>=plusDays(today,-1)) return {...base,docs:REPORT_DOCS.map(()=>emptyDoc),amounts:emptyAmounts(),traffic:{passer:null,visitor:null,buyer:null},nations:[],status:'DRAFT',version:0,submittedBy:null,submittedAt:null,verifiedBy:null};
     const orders=ordersOf(r,branchId,date), refs=storeTakings(orders), buyer=orders.filter(o=>!o.cancelled&&(o.channel==='Offline'||o.channel==='Pop-up')).length;
@@ -119,17 +116,17 @@ export function createOperations(options:OperationsOptions){
     const nations:{code:string;count:number}[]=shares.map(([code,p])=>({code,count:Math.floor(buyer*p)}));nations.push({code:'ZZ',count:buyer-sum(nations.map(n=>n.count))});
     const system:Who={id:'seed-staff',name:'ข้อมูลเริ่มต้น'};
     return {...base,docs:REPORT_DOCS.map((_,i)=>i!==4&&(PROVES[i]??[]).every(p=>refs[p]===0)&&PROVES[i]?{status:'NOT_APPLICABLE',files:0,reason:'ไม่มีรายการ'}:{status:'UPLOADED',files:1,reason:''}),
-      amounts:refs,traffic:{passer:visitor*5,visitor,buyer},nations:nations.filter(n=>n.count),status:'VERIFIED',version:1,submittedBy:system,submittedAt:date+'T14:00:00.000Z',verifiedBy:system};
+      amounts:refs,traffic:{passer:visitor*5,visitor,buyer},nations:nations.filter(n=>n.count),status:'VERIFIED',version:0,submittedBy:system,submittedAt:date+'T14:00:00.000Z',verifiedBy:system};
   }
   const missingDocs=(rep:Report)=>rep.docs.filter((d,i)=>d.status==='MISSING'||d.status==='PENDING'||required[i]&&d.status!=='UPLOADED').length;
   const overdue=(date:string)=>{const c=clock(), due=plusDays(date,1);return c.date>due||c.date===due&&c.hour>=13;};
-  const statusRow=(r:Roster,date:string)=>r.branches.filter(b=>!b.activeTo||date<=b.activeTo).map(b=>{const rep=reportFor(r,b.id,date);return {branchId:b.id,name:b.name,status:rep.status,missing:missingDocs(rep),overdue:rep.status==='DRAFT'&&overdue(date)};});
+  const statusRow=(book:ReportBook,r:Roster,date:string)=>r.branches.filter(b=>!b.activeTo||date<=b.activeTo).map(b=>{const rep=reportFor(book,r,b.id,date);return {branchId:b.id,name:b.name,status:rep.status,missing:missingDocs(rep),overdue:rep.status==='DRAFT'&&overdue(date)};});
   function reportDate(date:string){
     try{dateOnly(date);}catch{throw fail(422,'INVALID_DATE','วันที่ไม่ถูกต้อง');}
     if(date>clock().date) throw fail(422,'FUTURE_REPORT','ยังส่งรายงานล่วงหน้าไม่ได้');
     if(date<plusDays(clock().date,-89)) throw fail(422,'INVALID_RANGE','ดูรายงานย้อนหลังได้ไม่เกิน 90 วัน');
   }
-  function checkReport(input:ReportInput,submit:boolean,refs:Record<Payment,number>|null){
+  function checkReport(input:ReportInput,submit:boolean,refs:Record<Payment,number>|null,known:readonly string[]){
     const bad=(message:string)=>fail(422,'INVALID_REPORT',message);
     if(input.docs.length!==REPORT_DOCS.length) throw bad('รายการเอกสารไม่ครบ');
     input.docs.forEach((d,i)=>{
@@ -152,26 +149,26 @@ export function createOperations(options:OperationsOptions){
     const nations=sum(input.nations.map(n=>n.count));
     if(t.buyer!==null&&nations>t.buyer) throw bad(`รวมตามประเทศ ${nations} คน มากกว่าลูกค้าซื้อจริง ${t.buyer} คน`);
     if(input.note.length>1000) throw bad('หมายเหตุยาวเกิน 1,000 ตัวอักษร');
-    if(input.tags.some(tag=>!lists.tags.some(x=>x.name===tag))) throw bad('ไม่พบป้ายหมายเหตุนี้');
+    if(input.tags.some(tag=>!known.includes(tag)&&!lists.tags.some(x=>x.name===tag))) throw bad('ไม่พบป้ายหมายเหตุนี้');
   }
   const reportView=(r:Roster,rep:Report)=>{
     const refs=takings(r,rep.branchId,rep.date);
     return {...rep,submittedBy:rep.submittedBy?.name??null,verifiedBy:rep.verifiedBy?.name??null,missing:missingDocs(rep),
       verification:PAYMENTS.map(p=>({payment:p,reference:refs?refs[p]:null,document:rep.amounts[p],...reconcile(refs?refs[p]:null,rep.amounts[p])}))};
   };
+  const logView=(r:Roster,rows:readonly ReportLog[]):LogEntry[]=>rows.map((l,i)=>({id:rows.length-i,at:l.at,actor:l.actor,area:'รายงานประจำวัน',action:REPORT_EVENTS[l.type],label:`${r.branches.find(b=>b.id===l.branchId)?.name??'—'} · ${l.date}`,before:l.before,after:l.after,reason:l.reason}));
   async function saveReport(actor:Actor|null,input:ReportInput,submit:boolean){
     reportDate(input.date);
     const c=await context(actor,input.date), branch=branchOf(c.roster,input.branchId), me=scoped(c.me,c.roster,input.date);
     need(me,'report.write',{branchId:branch.id});
-    const old=reportFor(c.roster,branch.id,input.date);
+    const old=reportFor(await store.load(me,input.date,input.date),c.roster,branch.id,input.date);
     if(old.version!==input.expectedVersion) throw conflict();
     if(old.status!=='DRAFT') throw fail(409,'ALREADY_SUBMITTED','ส่งรายงานแล้ว ใช้ "เอกสารเพิ่มเติม / แก้ไขย้อนหลัง" เพื่อขอแก้');
-    checkReport(input,submit,takings(c.roster,branch.id,input.date));
+    checkReport(input,submit,takings(c.roster,branch.id,input.date),old.tags);
     const {expectedVersion:_v,...fields}=input;
     const next:Report={...fields,docs:input.docs.map(d=>({status:d.status,files:d.files,reason:d.reason.trim()})),nations:input.nations.map(n=>({code:n.code,count:n.count})),tags:[...new Set(input.tags)],note:input.note.trim(),
-      status:submit?'SUBMITTED':'DRAFT',version:old.version+1,submittedBy:submit?who(me):null,submittedAt:submit?at():null,verifiedBy:null};
-    reports.set(reportKey(branch.id,input.date),next);
-    record(me,'รายงานประจำวัน',submit?'ส่งรายงาน':'บันทึก Draft',`${branch.name} · ${input.date}`,`ขาด ${missingDocs(old)} รายการ`,`ขาด ${missingDocs(next)} รายการ`);
+      status:submit?'SUBMITTED':'DRAFT',version:old.version+1,submittedBy:submit?person(me):null,submittedAt:submit?at():null,verifiedBy:null};
+    await store.put(me,next,{type:submit?'report.submit':'report.draft.save',before:`ขาด ${missingDocs(old)} รายการ`,after:`ขาด ${missingDocs(next)} รายการ`,reason:''});
     return reportView(c.roster,next);
   }
 
@@ -238,11 +235,11 @@ export function createOperations(options:OperationsOptions){
   const seesRequest=(a:Actor,q:PrivateRequest)=>q.employeeId===a.employeeId||a.role==='ADMINISTRATOR'||a.role==='MANAGER'&&q.kind!=='CONFIDENTIAL';
   const canPerformance=(a:Actor)=>can(a,'performance.read');
 
-  async function approvals(me:Actor,r:Roster){
+  async function approvals(me:Actor,r:Roster,book:ReportBook){
     const name=(id:string)=>r.employees.find(e=>e.id===id)?.name??'—', branch=(id:string)=>r.branches.find(b=>b.id===id)?.name??'—';
-    const mine=(w:Who)=>w.id===me.userId, out:{type:string;id:string;title:string;detail:string;by:string;allowed:boolean}[]=[];
+    const out:{type:string;id:string;title:string;detail:string;by:string;allowed:boolean}[]=[];
     if(me.role==='STAFF') return out;
-    for(const x of corrections) if(x.status==='PENDING') out.push({type:'correction',id:x.id,title:`ขอแก้รายงาน · ${branch(x.branchId)} · ${x.date}`,detail:x.reason,by:x.by.name,allowed:!mine(x.by)&&can(me,'report.review',{branchId:x.branchId})});
+    for(const x of book.corrections) if(x.status==='PENDING') out.push({type:'correction',id:x.id,title:`ขอแก้รายงาน · ${branch(x.branchId)} · ${x.date}`,detail:x.reason,by:x.by.name,allowed:x.by.id!==me.employeeId&&can(me,'report.review',{branchId:x.branchId})});
     const approve=(w:Who)=>can(me,'rule.approve',{createdBy:w.id});
     for(const p of promotions) if(p.status==='PENDING') out.push({type:'promotion',id:p.id,title:`โปรโมชั่น · ${p.name}`,detail:`${p.detail} · ${p.from} ถึง ${p.to}`,by:p.by.name,allowed:approve(p.by)});
     for(const x of rules) if(x.status==='PENDING') out.push({type:'rule',id:x.id,title:`กติกาค่าคอมและเป้าหมาย · เริ่ม ${x.month}`,detail:x.reason,by:x.by.name,allowed:approve(x.by)});
@@ -259,12 +256,13 @@ export function createOperations(options:OperationsOptions){
       const branches=roster.branches.filter(b=>!q.branchId||b.id===q.branchId), last=earlier(q.to,through()), dates=datesIn(q.from,q.to), known=datesIn(q.from,last);
       const collect=(list:readonly string[])=>list.flatMap(d=>branches.flatMap(b=>ordersOf(roster,b.id,d))).filter(o=>!q.channel||o.channel===q.channel);
       const start=earlier(monthBefore(q.from.slice(0,7))+q.from.slice(7),monthEnd(monthBefore(q.from.slice(0,7)))), before=known.map((_,i)=>plusDays(start,i));
-      const done=known.flatMap(d=>d<plusDays(clock().date,-89)?[]:branches.map(b=>reportFor(roster,b.id,d))).filter(r=>r.status!=='DRAFT');
+      const book=known.length?await store.load(me,known[0]!,last):{reports:new Map<string,Report>(),corrections:[]};
+      const done=known.flatMap(d=>d<plusDays(clock().date,-89)?[]:branches.map(b=>reportFor(book,roster,b.id,d))).filter(r=>r.status!=='DRAFT');
       const nations=new Map<string,number>();for(const r of done) for(const n of r.nations) nations.set(n.code,(nations.get(n.code)??0)+n.count);
       const target=(id:string)=>q.channel?null:sum([...new Set(known.map(d=>d.slice(0,7)))].map(m=>Math.round((activeRule(m).data.targets[id]??0)*known.filter(d=>d.startsWith(m)).length/Number(monthEnd(m).slice(8)))));
       const result=overview({dates,branches,orders:collect(known),previous:collect(before),targetSatang:target,
         traffic:{passer:sum(done.map(r=>r.traffic.passer??0)),visitor:sum(done.map(r=>r.traffic.visitor??0)),buyer:sum(done.map(r=>r.traffic.buyer??0)),nations:[...nations].map(([code,n])=>({code,count:n})).sort((a,b)=>b.count-a.count||a.code.localeCompare(b.code)),reported:done.length,expected:known.length*branches.length}});
-      const notes=known.flatMap(d=>branches.map(b=>reports.get(reportKey(b.id,d)))).filter(r=>!!r&&(r.note||r.tags.length)).map(r=>({date:r!.date,branch:roster.branches.find(b=>b.id===r!.branchId)!.name,tags:r!.tags,note:me.role==='STAFF'?'':r!.note}));
+      const notes=known.flatMap(d=>branches.map(b=>book.reports.get(reportKey(b.id,d)))).filter(r=>!!r&&(r.note||r.tags.length)).map(r=>({date:r!.date,branch:roster.branches.find(b=>b.id===r!.branchId)!.name,tags:r!.tags,note:me.role==='STAFF'?'':r!.note}));
       return {...result,from:q.from,to:q.to,days,through:known.length?last:null,comparedTo:known.length?{from:before[0]!,to:before.at(-1)!}:null,source:sales.label,allBranches:roster.branches.map(({id,name})=>({id,name})),notes,canExport:can(me,'export')};
     },
 
@@ -289,45 +287,45 @@ export function createOperations(options:OperationsOptions){
     async report(actor:Actor|null,branchId:string,date:string){
       reportDate(date);
       const c=await context(actor,date), branch=branchOf(c.roster,branchId||c.roster.branches[0]!.id), me=scoped(c.me,c.roster,date);
-      const scope={branchId:branch.id}, allowed=can(me,'report.read',scope), rep=reportFor(c.roster,branch.id,date);
-      return {date,branchId:branch.id,branches:c.roster.branches.map(({id,name})=>({id,name})),myBranches:me.assignedBranches,statuses:statusRow(c.roster,date),overdue:overdue(date),docNames:REPORT_DOCS,required:[...required],
+      const scope={branchId:branch.id}, allowed=can(me,'report.read',scope);
+      const [book,history]=await Promise.all([store.load(me,date,date),allowed?store.history(me,{branchId:branch.id,date},50):[]]), rep=reportFor(book,c.roster,branch.id,date);
+      return {date,branchId:branch.id,branches:c.roster.branches.map(({id,name})=>({id,name})),myBranches:me.assignedBranches,statuses:statusRow(book,c.roster,date),overdue:overdue(date),docNames:REPORT_DOCS,required:[...required],
         tags:lists.tags.filter(t=>t.active).map(t=>t.name),syncedThrough:through(),
         report:allowed?reportView(c.roster,rep):null,canWrite:can(me,'report.write',scope)&&rep.status==='DRAFT',
-        canVerify:can(me,'report.review',scope)&&rep.status==='SUBMITTED'&&rep.submittedBy?.id!==me.userId,
-        corrections:allowed?corrections.filter(x=>x.branchId===branch.id&&x.date===date).map(x=>({id:x.id,reason:x.reason,files:x.files,by:x.by.name,at:x.at,status:x.status})):[],
-        history:allowed?log.filter(l=>l.area==='รายงานประจำวัน'&&l.label===`${branch.name} · ${date}`).slice(-50).reverse():[]};
+        canVerify:can(me,'report.review',scope)&&rep.status==='SUBMITTED'&&rep.submittedBy?.id!==me.employeeId,
+        corrections:allowed?book.corrections.filter(x=>x.branchId===branch.id&&x.date===date).map(x=>({id:x.id,reason:x.reason,files:x.files,by:x.by.name,at:x.at,status:x.status})):[],
+        history:logView(c.roster,history)};
     },
     saveReport:(actor:Actor|null,input:ReportInput)=>saveReport(actor,input,false),
     submitReport:(actor:Actor|null,input:ReportInput)=>saveReport(actor,input,true),
     async verifyReport(actor:Actor|null,q:Readonly<{branchId:string;date:string;reason:string;expectedVersion:number}>){
       reportDate(q.date);
-      const {me,roster}=await context(actor,q.date), branch=branchOf(roster,q.branchId), old=reportFor(roster,branch.id,q.date);
+      const {me,roster}=await context(actor,q.date), branch=branchOf(roster,q.branchId);
       need(me,'report.review',{branchId:branch.id});
+      const old=reportFor(await store.load(me,q.date,q.date),roster,branch.id,q.date);
       if(old.version!==q.expectedVersion) throw conflict();
       if(old.status!=='SUBMITTED') throw fail(409,'NOT_SUBMITTED','ตรวจได้เฉพาะรายงานที่ส่งแล้ว');
-      if(old.submittedBy?.id===me.userId) throw fail(403,'SELF_APPROVAL','ตรวจรายงานที่ตนเองส่งไม่ได้');
+      if(old.submittedBy?.id===me.employeeId) throw fail(403,'SELF_APPROVAL','ตรวจรายงานที่ตนเองส่งไม่ได้');
       const v=reportView(roster,old).verification;
       if(v.some(x=>x.reference===null)) throw fail(422,'NO_REFERENCE','ยังไม่มียอดอ้างอิงของวันนี้ ตรวจได้หลังซิงก์ 09:00 น. ของวันถัดไป');
       if(v.some(x=>x.status==='PENDING_VERIFICATION')) throw fail(422,'AMOUNT_MISSING','กรอกยอดจากเอกสารไม่ครบ ให้ขอแก้รายงานก่อน');
       const reason=q.reason.trim();
       if(v.some(x=>x.status==='DISCREPANCY')&&!reason) throw fail(422,'REASON_REQUIRED','ยอดไม่ตรง กรุณาระบุเหตุผลก่อนยืนยัน');
       if(reason.length>500) throw fail(422,'REASON_TOO_LONG','เหตุผลยาวเกิน 500 ตัวอักษร');
-      const next:Report={...old,status:'VERIFIED',version:old.version+1,verifiedBy:who(me)};
-      reports.set(reportKey(branch.id,q.date),next);
-      record(me,'รายงานประจำวัน','ยืนยันการตรวจ',`${branch.name} · ${q.date}`,'ส่งแล้ว','ตรวจแล้ว',reason);
+      const next:Report={...old,status:'VERIFIED',version:old.version+1,verifiedBy:person(me)};
+      await store.put(me,next,{type:'report.verify',before:'ส่งแล้ว',after:'ตรวจแล้ว',reason});
       return reportView(roster,next);
     },
     async requestCorrection(actor:Actor|null,q:Readonly<{branchId:string;date:string;reason:string;files:number}>){
       reportDate(q.date);
       const c=await context(actor,q.date), branch=branchOf(c.roster,q.branchId), me=scoped(c.me,c.roster,q.date);
       need(me,'report.write',{branchId:branch.id});
-      if(reportFor(c.roster,branch.id,q.date).status==='DRAFT') throw fail(409,'STILL_DRAFT','รายงานยังไม่ส่ง แก้ไขในรายงานได้เลย');
-      if(corrections.some(x=>x.branchId===branch.id&&x.date===q.date&&x.status==='PENDING')) throw fail(409,'ALREADY_PENDING','มีคำขอแก้ที่รออนุมัติอยู่แล้ว');
+      const book=await store.load(me,q.date,q.date);
+      if(reportFor(book,c.roster,branch.id,q.date).status==='DRAFT') throw fail(409,'STILL_DRAFT','รายงานยังไม่ส่ง แก้ไขในรายงานได้เลย');
+      if(book.corrections.some(x=>x.branchId===branch.id&&x.date===q.date&&x.status==='PENDING')) throw fail(409,'ALREADY_PENDING','มีคำขอแก้ที่รออนุมัติอยู่แล้ว');
       if(!Number.isSafeInteger(q.files)||q.files<0||q.files>20) throw fail(422,'INVALID_INPUT','จำนวนไฟล์ไม่ถูกต้อง');
-      room(corrections);
       const reason=text(q.reason,500,'ระบุเหตุผลไม่เกิน 500 ตัวอักษร');
-      corrections.push({id:nextId('fix'),branchId:branch.id,date:q.date,reason,files:q.files,by:who(me),at:at(),status:'PENDING',decidedBy:null});
-      record(me,'รายงานประจำวัน','ขอแก้รายงาน',`${branch.name} · ${q.date}`,'','รออนุมัติ',reason);
+      await store.request(me,{branchId:branch.id,date:q.date,reason,files:q.files},{type:'report.correction.request',before:'',after:'รออนุมัติ',reason});
       return {};
     },
 
@@ -424,9 +422,10 @@ export function createOperations(options:OperationsOptions){
 
     async actions(actor:Actor|null){
       const c=clock(), today=c.date, month=today.slice(0,7), {me,roster}=await context(actor,plusDays(today,-7),today), tasks:{id:string;group:string;title:string;detail:string;level:'bad'|'pending'|'good';page:'report'|'schedule'|'earnings'|'promotion'|'actions';branchId?:string;date?:string}[]=[];
+      const book=await store.load(me,plusDays(today,-7),today);
       for(const date of datesIn(plusDays(today,-7),today).reverse()){
         const mine=scoped(me,roster,date);
-        for(const s of statusRow(roster,date)){
+        for(const s of statusRow(book,roster,date)){
           const report={branchId:s.branchId,date,page:'report' as const,group:'รายงานประจำวัน'};
           if(s.status==='DRAFT'&&can(mine,'report.write',{branchId:s.branchId})) tasks.push({...report,id:`r-${s.branchId}-${date}`,title:`รายงานประจำวัน · ${s.name}`,detail:`${date} · เอกสารขาด ${s.missing} รายการ · ${s.overdue?'เลยกำหนด 13:00 แล้ว':'กำหนดส่ง 13:00 วันถัดไป'}`,level:s.overdue?'bad':'pending'});
           if(s.status==='SUBMITTED'&&can(mine,'report.review',{branchId:s.branchId})) tasks.push({...report,id:`v-${s.branchId}-${date}`,title:`ตรวจเอกสาร · ${s.name}`,detail:`${date} · รอตรวจยอด`,level:'pending'});
@@ -434,7 +433,7 @@ export function createOperations(options:OperationsOptions){
       }
       const pending=roster.actual.filter(d=>d.review==='PENDING_REVIEW'&&(me.role!=='STAFF'||d.employeeId===me.employeeId));
       if(pending.length) tasks.push({id:'hours',group:'เวลาทำงานจริง',title:me.role==='STAFF'?'เวลาทำงานจริงของฉัน':'เวลาทำงานจริงรอยืนยัน',detail:`${pending.length} รายการใน 7 วันล่าสุด`,level:'pending',page:'schedule'});
-      const queue=await approvals(me,roster);let closing=null;
+      const queue=await approvals(me,roster,book);let closing=null;
       if(me.role!=='STAFF'){
         const last=monthBefore(month), m=await monthStatements(last), rows=m.list.filter(r=>r.days||r.pendingDays);
         closing={month:last,people:rows.length,estimated:rows.filter(r=>r.status==='ESTIMATED').length,reviewed:rows.filter(r=>r.status==='REVIEWED').length,approved:rows.filter(r=>r.status==='APPROVED').length,pendingHours:sum(rows.map(r=>r.pendingDays))};
@@ -442,7 +441,7 @@ export function createOperations(options:OperationsOptions){
         if(closing.reviewed&&me.role==='ADMINISTRATOR') tasks.push({id:'final',group:'ปิดยอดรายเดือน',title:`อนุมัติยอดเดือน ${last}`,detail:`${closing.reviewed} คนรออนุมัติ`,level:'pending',page:'earnings'});
       }
       const date=plusDays(today,-1);
-      return {today,tasks,approvals:queue,closing,statuses:{date,rows:statusRow(roster,date)},requests:requests.filter(q=>seesRequest(me,q)).slice(-100).reverse().map(q=>({id:q.id,kind:q.kind,message:q.message,by:q.by.name,at:q.at,status:q.status,reply:q.reply,decidedBy:q.decidedBy?.name??null,mine:q.by.id===me.userId})),canExport:can(me,'export')};
+      return {today,tasks,approvals:queue,closing,statuses:{date,rows:statusRow(book,roster,date)},requests:requests.filter(q=>seesRequest(me,q)).slice(-100).reverse().map(q=>({id:q.id,kind:q.kind,message:q.message,by:q.by.name,at:q.at,status:q.status,reply:q.reply,decidedBy:q.decidedBy?.name??null,mine:q.by.id===me.userId})),canExport:can(me,'export')};
     },
     async sendRequest(actor:Actor|null,q:Readonly<{kind:string;message:string}>){
       const {me}=await context(actor), kind=REQUEST_KINDS.find(k=>k===q.kind);if(!kind) throw fail(422,'INVALID_KIND','เลือกประเภทคำขอ');
@@ -459,7 +458,7 @@ export function createOperations(options:OperationsOptions){
       Object.assign(r,{status:q.done?'DONE':'REJECTED',reply,decidedBy:who(me)});return {};
     },
     async decide(actor:Actor|null,q:Readonly<{type:string;id:string;approve:boolean;reason:string}>){
-      const {me,roster}=await context(actor), item=(await approvals(me,roster)).find(a=>a.type===q.type&&a.id===q.id);
+      const {me,roster}=await context(actor), book=await store.load(me,clock().date,clock().date), item=(await approvals(me,roster,book)).find(a=>a.type===q.type&&a.id===q.id);
       if(me.role==='STAFF') throw fail(403,'FORBIDDEN','ไม่มีสิทธิ์อนุมัติ');
       if(!item) throw fail(409,'NOT_PENDING','รายการนี้ถูกตัดสินแล้วหรือไม่มีอยู่');
       if(!item.allowed) throw fail(403,'SELF_APPROVAL','ไม่มีสิทธิ์อนุมัติ หรือเป็นรายการที่ตนเองส่ง');
@@ -475,12 +474,12 @@ export function createOperations(options:OperationsOptions){
         const old=q.approve&&p.replaces?promotions.find(x=>x.id===p.replaces):undefined;if(old){old.status='ARCHIVED';old.version++;}
       }else if(q.type==='adjustment') Object.assign(adjustments.find(x=>x.id===q.id)!,{status,decidedBy:by});
       else{
-        const x=corrections.find(y=>y.id===q.id)!;Object.assign(x,{status,decidedBy:by});
+        const x=book.corrections.find(y=>y.id===q.id)!;let reopened:Report|null=null;
         if(q.approve){
-          const old=reportFor(await options.schedule(x.date,x.date),x.branchId,x.date);
-          reports.set(reportKey(x.branchId,x.date),{...old,status:'DRAFT',version:old.version+1,submittedBy:null,submittedAt:null,verifiedBy:null});
+          const [then,day]=await Promise.all([store.load(me,x.date,x.date),options.schedule(x.date,x.date)]), old=reportFor(then,day,x.branchId,x.date);
+          reopened={...old,status:'DRAFT',version:old.version+1,submittedBy:null,submittedAt:null,verifiedBy:null};
         }
-        record(me,'รายงานประจำวัน',q.approve?'อนุมัติให้แก้':'ไม่อนุมัติให้แก้',`${roster.branches.find(b=>b.id===x.branchId)!.name} · ${x.date}`,'รออนุมัติ',status,reason);
+        await store.decide(me,x,reopened,{type:q.approve?'report.correction.approve':'report.correction.reject',before:'รออนุมัติ',after:status,reason});
         return {};
       }
       record(me,'อนุมัติ',q.approve?'อนุมัติ':'ไม่อนุมัติ',item.title,'PENDING',status,reason);
@@ -490,13 +489,15 @@ export function createOperations(options:OperationsOptions){
     async settings(actor:Actor|null){
       const {me,roster}=await context(actor), admin=me.role==='ADMINISTRATOR';
       if(me.role==='STAFF') return {role:me.role,manage:false,admin:false};
-      const month=clock().date.slice(0,7);
+      const month=clock().date.slice(0,7), audit=can(me,'audit.read');
+      const [book,reportLog]=await Promise.all([store.load(me,plusDays(clock().date,-89),clock().date),audit?store.history(me,null,200):[]]);
+      const history=[...log,...logView(roster,reportLog)].sort((a,b)=>b.at.localeCompare(a.at)||b.id-a.id).slice(0,200).map((l,i,all)=>({...l,id:all.length-i}));
       return {role:me.role,manage:can(me,'master.write'),admin,month,lists:structuredClone(lists),docNames:REPORT_DOCS,required:[...required],
         delegations:DELEGATIONS.map(d=>({id:d,on:delegated.has(d)})),branches:roster.branches,employees:roster.employees,
         activeRule:activeRule(month),rules:rules.map(r=>({id:r.id,version:r.version,month:r.month,status:r.status,by:r.by.name,reason:r.reason,decidedBy:r.decidedBy?.name??null})).reverse(),
         mapping:mapping.map(m=>({...m})),exports:can(me,'export')?exports.slice(-100).reverse().map(e=>({...e,by:e.by.name})):[],
-        history:can(me,'audit.read')?log.slice(-200).reverse():null,feedback:admin?feedback.slice(-100).reverse().map(f=>({at:f.at,by:f.by.name,message:f.message})):[],
-        health:{sales:sales.label,through:through(),reports:reports.size}};
+        history:audit?history:null,feedback:admin?feedback.slice(-100).reverse().map(f=>({at:f.at,by:f.by.name,message:f.message})):[],
+        health:{sales:sales.label,through:through(),reports:book.reports.size}};
     },
     async setList(actor:Actor|null,q:Readonly<{list:string;name:string;active:boolean}>){
       const {me}=await context(actor);need(me,'master.write');
