@@ -1,4 +1,4 @@
-/** SYNTHETIC DEMO ONLY: on this machine, or as a test link through hosted.ts. One test account, no database, no real data.
+/** SYNTHETIC DEMO ONLY: on this machine, or as a test link through hosted.ts. One test account, no real data; in memory, or the Neon test branch through neon.ts.
  *  apps/api/server.ts stays fail-closed. Replace demo sessions with Better Auth before real use. */
 import {createServer} from 'node:http';
 import type {IncomingMessage, RequestListener, ServerResponse} from 'node:http';
@@ -6,9 +6,13 @@ import {bangkokParts} from '../../../packages/shared/core.ts';
 import type {Actor} from '../../../packages/shared/core.ts';
 import {ScheduleError, createScheduleService} from '../../../packages/schedule/service.ts';
 import type {SaveDay, ScheduleStore} from '../../../packages/schedule/service.ts';
+import type {AsyncScheduleService} from '../../../packages/database/schedule-store.ts';
 import {createDemoAuth} from './auth.ts';
 import type {Credentials} from './auth.ts';
 import {demoStore, personas} from './fixtures.ts';
+import {createOperations} from '../../../packages/operations/service.ts';
+import {Download, opsRoute} from './ops-routes.ts';
+import {demoSales} from './sales.ts';
 
 const COOKIE='ps_demo_session', LOOPBACK=/^(127\.0\.0\.1|localhost)(:\d+)?$/;
 type Body=Record<string,unknown>;
@@ -34,13 +38,23 @@ function saveInput(b:Body):SaveDay{
   return {employeeId:text(b.employeeId),date:text(b.date),kind:text(b.kind),status:text(b.status),segments,privateReason:text(b.privateReason,true),reason:text(b.reason,true),expectedVersion:int(b.expectedVersion)} as SaveDay;
 }
 
-type Options=Readonly<{credentials:Credentials;store?:ScheduleStore;now?:()=>Date;hosted?:boolean}>;
+export type Personas=typeof personas;
+/** Where the schedule lives. Personas differ because each backend has its own employee ids; permissions do not. */
+export type Backend=Readonly<{storage:'memory'|'neon';personas:Personas;service:AsyncScheduleService}>;
+const memoryBackend=(store:ScheduleStore,now:()=>Date):Backend=>{
+  const s=createScheduleService(store,now);
+  return {storage:'memory',personas,service:{schedule:async(...a)=>s.schedule(...a),save:async(...a)=>s.save(...a),swap:async(...a)=>s.swap(...a),verify:async(...a)=>s.verify(...a),setTarget:async(...a)=>s.setTarget(...a),history:async(...a)=>s.history(...a)}};
+};
+type Options=Readonly<{credentials:Credentials;store?:ScheduleStore;backend?:Backend;now?:()=>Date;hosted?:boolean}>;
 export const makeDemoServer=(options:Options)=>createServer(makeDemoHandler(options));
 export function makeDemoHandler(options:Options):RequestListener{
   const hosted=options.hosted===true;
   if(process.env.NODE_ENV==='production'&&!hosted) throw new Error('PRODUCTION_DISABLED');
   const now=options.now??(()=>new Date());
-  const service=createScheduleService(options.store??demoStore(now()),now);
+  const {service,storage,personas}=options.backend??memoryBackend(options.store??demoStore(now()),now);
+  // Only the schedule can live in Neon so far; everything behind the other menus is in memory.
+  const people=Object.values(personas), reader=personas.administrator!.actor;
+  const ops=createOperations({companyId:reader.companyId,names:Object.fromEntries(people.map(p=>[p.actor.userId,p.label])),sales:demoSales(),schedule:(from,to)=>service.schedule(reader,from,to),now});
   const auth=createDemoAuth(options.credentials,now);
   const tokenOf=(req:IncomingMessage)=>/(?:^|;\s*)ps_demo_session=([\w.-]+)/.exec(req.headers.cookie??'')?.[1];
   const setCookie=(res:ServerResponse,value:string,extra='')=>res.setHeader('Set-Cookie',`${COOKIE}=${value}; HttpOnly; SameSite=Strict; Path=/${hosted?'; Secure':''}${extra}`);
@@ -58,7 +72,7 @@ export function makeDemoHandler(options:Options):RequestListener{
     }
     const token=tokenOf(req), persona=auth.view(token);
     const actor:Actor|null=persona?personas[persona]!.actor:null;
-    const me=(key:string)=>({view:key,name:personas[key]!.label,role:personas[key]!.actor.role,employeeId:personas[key]!.actor.employeeId,today:bangkokParts(now()).date});
+    const me=(key:string)=>({view:key,name:personas[key]!.label,role:personas[key]!.actor.role,employeeId:personas[key]!.actor.employeeId,today:bangkokParts(now()).date,storage});
     if(call==='POST /api/demo/login'){
       const body=await readBody(req), next=auth.signIn(text(body.username),text(body.password),clientOf(req));
       auth.signOut(token);
@@ -66,6 +80,10 @@ export function makeDemoHandler(options:Options):RequestListener{
       return me(auth.view(next)!);
     }
     if(!actor||!persona) throw new ScheduleError(401,'UNAUTHENTICATED','กรุณาเข้าสู่ระบบ');
+    if(url.pathname.startsWith('/api/ops/')){
+      const found=await opsRoute(ops,actor,req.method??'',url,()=>readBody(req));
+      if(found!==undefined) return found;
+    }
     switch(call){
       case 'POST /api/demo/view': {const view=text((await readBody(req)).view);setCookie(res,auth.switchView(token,view));return me(view);}
       case 'DELETE /api/demo/session': auth.signOut(token);setCookie(res,'','; Max-Age=0');return {};
@@ -81,9 +99,12 @@ export function makeDemoHandler(options:Options):RequestListener{
   }
   return (req,res)=>{
     res.setHeader('Cache-Control','no-store');res.setHeader('X-Content-Type-Options','nosniff');res.setHeader('Content-Type','application/json; charset=utf-8');
-    route(req,res).then(body=>res.end(JSON.stringify(body)),(e:unknown)=>{
+    route(req,res).then(body=>{
+      if(!(body instanceof Download)){res.end(JSON.stringify(body));return;}
+      res.setHeader('Content-Type',body.type);res.setHeader('Content-Disposition',`attachment; filename="${body.name}"`);res.end(body.data);
+    },(e:unknown)=>{
       const known=e instanceof ScheduleError;
-      if(!known) console.error('Unexpected demo API error',e);
+      if(!known) console.error('Unexpected demo API error',hosted?{code:(e as {code?:unknown})?.code,message:(e as Error)?.message}:e);
       res.statusCode=known?e.status:500;
       res.end(JSON.stringify(known?{error:e.code,message:e.message,issues:e.issues}:{error:'INTERNAL',message:'ระบบขัดข้อง กรุณาลองใหม่'}));
     });

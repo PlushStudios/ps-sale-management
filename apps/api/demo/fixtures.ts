@@ -26,7 +26,9 @@ export function demoStore(now=new Date()):ScheduleStore {
   const job=(n:number,weekday:number):Segment['assignment']=>n===2&&weekday===1||n===4&&weekday===5?'Live':n===3&&weekday===3?'Substitute':'Store';
   const put=(employeeId:string,date:string,kind:DayRecord['kind'],status:DayStatus,segments:Segment[],review:DayRecord['review']=null)=>
     store.days.set(dayKey(kind,employeeId,date),Object.freeze({employeeId,date,kind,status,segments,privateReason:'',review,version:1,updatedBy:'demo-manager',verifiedBy:review==='VERIFIED'?'demo-admin':null}));
-  for(let i=-7;i<21;i++){
+  // History starts on the first day two months back, so last month and the month it is compared with are both complete.
+  const first=new Date(Date.UTC(Number(today.slice(0,4)),Number(today.slice(5,7))-3,1)).getTime(), start=Math.round((first-Date.parse(monday+'T00:00:00Z'))/86400000);
+  for(let i=start;i<21;i++){
     const date=addDays(monday,i), weekday=((i%7)+7)%7;
     store.employees.forEach((e,n)=>{
       const rest=weekday===off[n];
