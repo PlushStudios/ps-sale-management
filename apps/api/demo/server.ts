@@ -11,6 +11,7 @@ import {createDemoAuth} from './auth.ts';
 import type {Credentials} from './auth.ts';
 import {demoStore, personas} from './fixtures.ts';
 import {createOperations} from '../../../packages/operations/service.ts';
+import type {OpsStore} from '../../../packages/operations/ops-store.ts';
 import type {ReportStore} from '../../../packages/operations/report-store.ts';
 import {Download, opsRoute} from './ops-routes.ts';
 import {demoSales} from './sales.ts';
@@ -40,8 +41,8 @@ function saveInput(b:Body):SaveDay{
 }
 
 export type Personas=typeof personas;
-/** Where the schedule and the daily reports live. Personas differ because each backend has its own employee ids; permissions do not. */
-export type Backend=Readonly<{storage:'memory'|'neon';personas:Personas;service:AsyncScheduleService;reports?:ReportStore}>;
+/** Where the data lives: a backend without its own stores keeps those menus in memory. Personas differ because each backend has its own employee ids; permissions do not. */
+export type Backend=Readonly<{storage:'memory'|'neon';personas:Personas;service:AsyncScheduleService;reports?:ReportStore;ops?:OpsStore}>;
 const memoryBackend=(store:ScheduleStore,now:()=>Date):Backend=>{
   const s=createScheduleService(store,now);
   return {storage:'memory',personas,service:{schedule:async(...a)=>s.schedule(...a),save:async(...a)=>s.save(...a),swap:async(...a)=>s.swap(...a),verify:async(...a)=>s.verify(...a),setTarget:async(...a)=>s.setTarget(...a),history:async(...a)=>s.history(...a)}};
@@ -52,10 +53,9 @@ export function makeDemoHandler(options:Options):RequestListener{
   const hosted=options.hosted===true;
   if(process.env.NODE_ENV==='production'&&!hosted) throw new Error('PRODUCTION_DISABLED');
   const now=options.now??(()=>new Date());
-  const {service,storage,personas,reports}=options.backend??memoryBackend(options.store??demoStore(now()),now);
-  // The schedule and daily reports can live in Neon; everything behind the other menus is in memory.
+  const {service,storage,personas,reports,ops:records}=options.backend??memoryBackend(options.store??demoStore(now()),now);
   const people=Object.values(personas), reader=personas.administrator!.actor;
-  const ops=createOperations({companyId:reader.companyId,names:Object.fromEntries(people.map(p=>[p.actor.userId,p.label])),sales:demoSales(),schedule:(from,to)=>service.schedule(reader,from,to),...(reports?{reports}:{}),now});
+  const ops=createOperations({companyId:reader.companyId,names:Object.fromEntries(people.map(p=>[p.actor.userId,p.label])),sales:demoSales(),schedule:(from,to)=>service.schedule(reader,from,to),...(reports?{reports}:{}),...(records?{ops:records}:{}),now});
   const auth=createDemoAuth(options.credentials,now);
   const tokenOf=(req:IncomingMessage)=>/(?:^|;\s*)ps_demo_session=([\w.-]+)/.exec(req.headers.cookie??'')?.[1];
   const setCookie=(res:ServerResponse,value:string,extra='')=>res.setHeader('Set-Cookie',`${COOKIE}=${value}; HttpOnly; SameSite=Strict; Path=/${hosted?'; Secure':''}${extra}`);

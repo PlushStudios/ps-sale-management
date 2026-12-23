@@ -1,8 +1,9 @@
-/** Synthetic people of database/seeds/schedule_demo.sql and report_demo.sql. A database without that seed refuses every request. */
+/** Synthetic people of database/seeds/schedule_demo.sql, report_demo.sql and operations_demo.sql. A database without that seed refuses every request. */
 import pg from 'pg';
 import type {Actor} from '../../../packages/shared/core.ts';
 import {createNeonSchedule} from '../../../packages/database/schedule-store.ts';
 import {createNeonReports} from '../../../packages/database/report-store.ts';
+import {createNeonOps} from '../../../packages/database/ops-store.ts';
 import type {QueryPool} from '../../../packages/database/private-reads.ts';
 import type {Backend, Personas} from './server.ts';
 
@@ -14,7 +15,7 @@ const personas:Personas={
   manager:{label:'Demo Manager',actor:person('MANAGER',DEMO_IDS.manager,'demo-manager')},
   staff:{label:'Demo A',actor:person('STAFF',DEMO_IDS.staffA,'demo-a')}
 };
-export const neonBackend=(pool:QueryPool,now?:()=>Date):Backend=>({storage:'neon',personas,service:createNeonSchedule(pool,{...(now?{now}:{}),offRoster:[DEMO_IDS.admin,DEMO_IDS.manager]}),reports:createNeonReports(pool)});
+export const neonBackend=(pool:QueryPool,now?:()=>Date):Backend=>({storage:'neon',personas,service:createNeonSchedule(pool,{...(now?{now}:{}),offRoster:[DEMO_IDS.admin,DEMO_IDS.manager]}),reports:createNeonReports(pool),ops:createNeonOps(pool)});
 
 /** Standard PG* variables. The login must be the restricted one: scoped() refuses an owner or elevated login. */
 export function neonPool(env:Readonly<Record<string,string|undefined>>):QueryPool|null{
